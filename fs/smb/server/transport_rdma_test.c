@@ -42,8 +42,10 @@ static void negotiate_rejects_bad_sizes(struct kunit *test)
 
 	recvmsg = alloc_negotiate_recvmsg(test, 1364, 0xFFFFFFFF, 1024 * 1024);
 	KUNIT_EXPECT_EQ(test, smb_direct_check_recvmsg(recvmsg), -ECONNABORTED);
-	recvmsg = alloc_negotiate_recvmsg(test, 1364, 8192, 0xFFFFFFFF);
+	recvmsg = alloc_negotiate_recvmsg(test, 1364, 8192, 128 * 1024);
 	KUNIT_EXPECT_EQ(test, smb_direct_check_recvmsg(recvmsg), -ECONNABORTED);
+	recvmsg = alloc_negotiate_recvmsg(test, 1364, 8192, 0xFFFFFFFF);
+	KUNIT_EXPECT_EQ(test, smb_direct_check_recvmsg(recvmsg), 0);
 
 	recvmsg = alloc_negotiate_recvmsg(test, 1364, 8192, 1024 * 1024);
 	KUNIT_EXPECT_EQ(test, smb_direct_check_recvmsg(recvmsg), 0);

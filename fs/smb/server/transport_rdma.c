@@ -531,8 +531,7 @@ static int smb_direct_check_recvmsg(struct smb_direct_recvmsg *recvmsg)
 		    le32_to_cpu(req->max_receive_size) <= 128 ||
 		    le32_to_cpu(req->max_receive_size) > INT_MAX ||
 		    le32_to_cpu(req->max_fragmented_size) <=
-					128 * 1024 ||
-		    le32_to_cpu(req->max_fragmented_size) > INT_MAX)
+					128 * 1024)
 			return -ECONNABORTED;
 
 		break;
