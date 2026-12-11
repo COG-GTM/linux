@@ -92,6 +92,8 @@ static void post_recv_rejects_length_over_buffer(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, smb_direct_post_recv(t, recvmsg), -EINVAL);
 	t->max_recv_size = INT_MAX;
 	KUNIT_EXPECT_EQ(test, smb_direct_post_recv(t, recvmsg), -EINVAL);
+	t->max_recv_size = kmem_cache_size(t->recvmsg_cache) - sizeof(*recvmsg) + 1;
+	KUNIT_EXPECT_EQ(test, smb_direct_post_recv(t, recvmsg), -EINVAL);
 
 	kmem_cache_free(t->recvmsg_cache, recvmsg);
 	kmem_cache_destroy(t->recvmsg_cache);
