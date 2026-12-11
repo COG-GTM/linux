@@ -526,7 +526,10 @@ static int smb_direct_check_recvmsg(struct smb_direct_recvmsg *recvmsg)
 		    le16_to_cpu(req->max_version) < 0x0100)
 			return -EOPNOTSUPP;
 		if (le16_to_cpu(req->credits_requested) <= 0 ||
+		    le32_to_cpu(req->preferred_send_size) <= 128 ||
+		    le32_to_cpu(req->preferred_send_size) > INT_MAX ||
 		    le32_to_cpu(req->max_receive_size) <= 128 ||
+		    le32_to_cpu(req->max_receive_size) > INT_MAX ||
 		    le32_to_cpu(req->max_fragmented_size) <=
 					128 * 1024)
 			return -ECONNABORTED;
@@ -648,6 +651,11 @@ static int smb_direct_post_recv(struct smb_direct_transport *t,
 {
 	struct ib_recv_wr wr;
 	int ret;
+
+	if (t->max_recv_size <= 0 ||
+	    t->max_recv_size > kmem_cache_size(t->recvmsg_cache) -
+			       sizeof(*recvmsg))
+		return -EINVAL;
 
 	recvmsg->sge.addr = ib_dma_map_single(t->cm_id->device,
 					      recvmsg->packet, t->max_recv_size,
@@ -1959,11 +1967,23 @@ err:
 	return ret;
 }
 
+static void smb_direct_apply_negotiate_req(struct smb_direct_transport *st,
+					   struct smb_direct_negotiate_req *req)
+{
+	st->max_recv_size = min_t(u32, st->max_recv_size,
+				  le32_to_cpu(req->preferred_send_size));
+	st->max_send_size = min_t(u32, st->max_send_size,
+				  le32_to_cpu(req->max_receive_size));
+	st->max_fragmented_send_size =
+		min_t(u32, le32_to_cpu(req->max_fragmented_size), INT_MAX);
+	st->max_fragmented_recv_size =
+		(st->recv_credit_max * st->max_recv_size) / 2;
+}
+
 static int smb_direct_prepare(struct ksmbd_transport *t)
 {
 	struct smb_direct_transport *st = smb_trans_direct_transfort(t);
 	struct smb_direct_recvmsg *recvmsg;
-	struct smb_direct_negotiate_req *req;
 	int ret;
 
 	ksmbd_debug(RDMA, "Waiting for SMB_DIRECT negotiate request\n");
@@ -1982,17 +2002,11 @@ static int smb_direct_prepare(struct ksmbd_transport *t)
 	if (ret == -ECONNABORTED)
 		goto out;
 
-	req = (struct smb_direct_negotiate_req *)recvmsg->packet;
-	st->max_recv_size = min_t(int, st->max_recv_size,
-				  le32_to_cpu(req->preferred_send_size));
-	st->max_send_size = min_t(int, st->max_send_size,
-				  le32_to_cpu(req->max_receive_size));
-	st->max_fragmented_send_size =
-		le32_to_cpu(req->max_fragmented_size);
-	st->max_fragmented_recv_size =
-		(st->recv_credit_max * st->max_recv_size) / 2;
+	if (!ret)
+		smb_direct_apply_negotiate_req(st,
+			(struct smb_direct_negotiate_req *)recvmsg->packet);
 
-	ret = smb_direct_send_negotiate_response(st, ret);
+	ret = smb_direct_send_negotiate_response(st, ret) ?: ret;
 out:
 	spin_lock_irq(&st->reassembly_queue_lock);
 	st->reassembly_queue_length--;
@@ -2289,3 +2303,7 @@ static const struct ksmbd_transport_ops ksmbd_smb_direct_transport_ops = {
 	.rdma_write	= smb_direct_rdma_write,
 	.free_transport = smb_direct_free_transport,
 };
+
+#if IS_ENABLED(CONFIG_SMB_SERVER_SMBDIRECT_KUNIT_TEST)
+#include "transport_rdma_test.c"
+#endif
