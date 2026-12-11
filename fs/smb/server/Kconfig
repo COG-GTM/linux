@@ -58,6 +58,17 @@ config SMB_SERVER_SMBDIRECT
 	  SMB Direct allows transferring SMB packets over RDMA. If unsure,
 	  say N.
 
+config SMB_SERVER_SMBDIRECT_KUNIT_TEST
+	bool "KUnit tests for SMB Direct negotiation" if !KUNIT_ALL_TESTS
+	depends on SMB_SERVER_SMBDIRECT && KUNIT=y
+	default KUNIT_ALL_TESTS
+	help
+	  This builds KUnit tests that check the sizes taken from an
+	  SMB Direct negotiate request are validated and never let a
+	  receive be posted larger than its buffer.
+
+	  If unsure, say N.
+
 endif
 
 config SMB_SERVER_CHECK_CAP_NET_ADMIN
