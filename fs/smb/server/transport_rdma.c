@@ -652,9 +652,9 @@ static int smb_direct_post_recv(struct smb_direct_transport *t,
 	struct ib_recv_wr wr;
 	int ret;
 
-	if (WARN_ON_ONCE(t->max_recv_size <= 0 ||
-			 t->max_recv_size > kmem_cache_size(t->recvmsg_cache) -
-					    sizeof(*recvmsg)))
+	if (t->max_recv_size <= 0 ||
+	    t->max_recv_size > kmem_cache_size(t->recvmsg_cache) -
+			       sizeof(*recvmsg))
 		return -EINVAL;
 
 	recvmsg->sge.addr = ib_dma_map_single(t->cm_id->device,
